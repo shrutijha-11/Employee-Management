@@ -7,33 +7,34 @@ import java.math.BigDecimal;
 import java.time.LocalDate;
 
 public record EmployeeRequest(
-    @NotBlank(message = "Full name is required")
-    String fullName,
+        @NotBlank(message = "Full name is required")
+        String fullName,
 
-    @NotBlank(message = "Email is required")
-    @Email(message = "Email must be valid")
-    String email,
+        @NotBlank(message = "Email is required")
+        @Email(message = "Email must be valid")
+        String email,
 
-    @NotBlank(message = "Department is required")
-    String department,
+        @NotBlank(message = "Department is required")
+        String department,
 
-    @NotNull(message = "Salary is required")
-    @DecimalMin(value = "0.0", message = "Salary cannot be negative")
-    BigDecimal salary,
+        @NotNull(message = "Salary is required")
+        @DecimalMin(value = "0.0", message = "Salary cannot be negative")
+        BigDecimal salary,
 
-    @NotNull(message = "Joining date is required")
-    LocalDate joiningDate,
+        @NotNull(message = "Joining date is required")
+        LocalDate joiningDate,
 
-    @NotBlank(message = "Phone number is required")
-    @Pattern(regexp = "[0-9]{10}", message = "Phone number must be exactly 10 digits")
-            String phoneNumber,
-    @Schema(description = "Exactly 10 digits", example = "9876543210")
+        @Schema(description = "Exactly 10 digits", example = "9876543210")
+        @NotBlank(message = "Phone number is required")
+        @Pattern(regexp = "[0-9]{10}", message = "Phone number must be exactly 10 digits")
+        String phoneNumber,
 
-    @NotBlank(message = "Address is required")
-    @Size(max = 255, message = "Address must be at most 255 characters")
-    String address,
+        @Schema(description = "Street address, at most 255 characters", example = "12 Park Street, Kolkata")
+        @NotBlank(message = "Address is required")
+        @Size(max = 255, message = "Address must be at most 255 characters")
+        String address,
 
-    @Schema(description = "Id of this employee's manager. Leave empty for no manager.", example = "3")
-            Long managerId
+        @Schema(description = "Id of this employee's manager. Leave empty for no manager.", example = "3")
+        Long managerId
 ) {
 }

@@ -25,11 +25,12 @@ public record EmployeeUpdateRequest(
         @NotNull(message = "Joining date is required")
         LocalDate joiningDate,
 
+        @Schema(description = "Exactly 10 digits", example = "9876543210")
         @NotBlank(message = "Phone number is required")
         @Pattern(regexp = "[0-9]{10}", message = "Phone number must be exactly 10 digits")
         String phoneNumber,
-        @Schema(description = "Exactly 10 digits", example = "9876543210")
 
+        @Schema(description = "Street address, at most 255 characters", example = "12 Park Street, Kolkata")
         @NotBlank(message = "Address is required")
         @Size(max = 255, message = "Address must be at most 255 characters")
         String address,
@@ -40,6 +41,5 @@ public record EmployeeUpdateRequest(
         @NotNull(message = "Version is required")
         @Schema(description = "Current version of the employee, taken from the latest GET", example = "0")
         Long version
-
 ) {
 }
