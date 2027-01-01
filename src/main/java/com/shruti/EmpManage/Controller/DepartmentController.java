@@ -24,49 +24,54 @@ public class DepartmentController {
         this.departmentService = departmentService;
     }
 
-    @Operation(summary = "Create a department")
-    @ApiResponse(responseCode = "201", description = "Department created")
-    @ApiResponse(responseCode = "400", description = "Validation failed")
-    @ApiResponse(responseCode = "409", description = "Department name already exists")
     @PostMapping
-    public ResponseEntity<DepartmentResponse> createDepartment(@Valid @RequestBody DepartmentRequest request) {
-        return ResponseEntity.status(HttpStatus.CREATED).body(departmentService.createDepartment(request));
+    @ResponseStatus(HttpStatus.CREATED)
+    @Operation(summary = "Create a department",
+            description = "The head is optional and must be an employee of this department. "
+                    + "A new department has no employees yet, so a head can normally only be set on update.")
+    @ApiResponse(responseCode = "201", description = "Department created")
+    @ApiResponse(responseCode = "400", description = "Validation failed, or the head does not work in this department")
+    @ApiResponse(responseCode = "404", description = "Head not found")
+    @ApiResponse(responseCode = "409", description = "Department name already exists")
+    public DepartmentResponse createDepartment(@Valid @RequestBody DepartmentRequest request) {
+        return departmentService.createDepartment(request);
     }
 
+    @GetMapping
     @Operation(summary = "List all departments")
     @ApiResponse(responseCode = "200", description = "All departments")
-    @GetMapping
     public ResponseEntity<List<DepartmentResponse>> getAllDepartments() {
         return ResponseEntity.ok(departmentService.getAllDepartments());
     }
 
+    @GetMapping("/{id}")
     @Operation(summary = "Get a department by ID")
     @ApiResponse(responseCode = "200", description = "Department found")
     @ApiResponse(responseCode = "404", description = "Department not found")
-    @GetMapping("/{id}")
     public ResponseEntity<DepartmentResponse> getDepartmentById(@PathVariable Long id) {
         return ResponseEntity.ok(departmentService.getDepartmentById(id));
     }
 
-    @Operation(summary = "Update a department")
-    @ApiResponse(responseCode = "200", description = "Department updated")
-    @ApiResponse(responseCode = "400", description = "Validation failed")
-    @ApiResponse(responseCode = "404", description = "Department not found")
-    @ApiResponse(responseCode = "409", description = "Department name already exists")
     @PutMapping("/{id}")
+    @Operation(summary = "Update a department",
+            description = "An empty headId clears the head. The head must be an employee of this department.")
+    @ApiResponse(responseCode = "200", description = "Department updated")
+    @ApiResponse(responseCode = "400", description = "Validation failed, or the head does not work in this department")
+    @ApiResponse(responseCode = "404", description = "Department or head not found")
+    @ApiResponse(responseCode = "409", description = "Department name already exists")
     public ResponseEntity<DepartmentResponse> updateDepartment(@PathVariable Long id,
                                                                @Valid @RequestBody DepartmentRequest request) {
         return ResponseEntity.ok(departmentService.updateDepartment(id, request));
     }
 
+    @DeleteMapping("/{id}")
+    @ResponseStatus(HttpStatus.NO_CONTENT)
     @Operation(summary = "Delete a department",
-            description = "Fails with 409 if employees still belong to the department")
+            description = "Fails with 409 if employees still belong to the department, including its head")
     @ApiResponse(responseCode = "204", description = "Department deleted")
     @ApiResponse(responseCode = "404", description = "Department not found")
     @ApiResponse(responseCode = "409", description = "Department still has employees")
-    @DeleteMapping("/{id}")
-    public ResponseEntity<Void> deleteDepartment(@PathVariable Long id) {
+    public void deleteDepartment(@PathVariable Long id) {
         departmentService.deleteDepartment(id);
-        return ResponseEntity.noContent().build();
     }
 }

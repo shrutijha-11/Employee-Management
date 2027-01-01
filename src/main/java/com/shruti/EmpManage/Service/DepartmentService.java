@@ -10,6 +10,10 @@ import com.shruti.EmpManage.Mapper.DepartmentMapper;
 import com.shruti.EmpManage.Repository.DepartmentRepo;
 import com.shruti.EmpManage.Repository.EmployeeRepo;
 import org.springframework.stereotype.Service;
+import com.shruti.EmpManage.Entity.Employee;
+import com.shruti.EmpManage.Exception.EmployeeNotFoundException;
+import com.shruti.EmpManage.Exception.InvalidRequestException;
+
 
 import java.util.List;
 
@@ -29,7 +33,10 @@ public class DepartmentService {
         if (departmentRepo.existsByNameIgnoreCase(name)) {
             throw new DuplicateDepartmentException(name);
         }
-        Department saved = departmentRepo.save(DepartmentMapper.toEntity(request));
+        Employee head = resolveHead(request.headId(), null);
+        Department department = DepartmentMapper.toEntity(request);
+        department.setHead(head);
+        Department saved = departmentRepo.save(department);
         return DepartmentMapper.toResponse(saved);
     }
 
@@ -49,7 +56,9 @@ public class DepartmentService {
         if (departmentRepo.existsByNameIgnoreCaseAndIdNot(name, id)) {
             throw new DuplicateDepartmentException(name);
         }
+        Employee head = resolveHead(request.headId(), id);        // <- check this line exists
         DepartmentMapper.updateEntity(existing, request);
+        existing.setHead(head);                                    // <- and this one
         return DepartmentMapper.toResponse(departmentRepo.save(existing));
     }
 
@@ -64,5 +73,17 @@ public class DepartmentService {
     private Department findDepartmentOrThrow(Long id) {
         return departmentRepo.findById(id)
                 .orElseThrow(() -> new DepartmentNotFoundException(id));
+    }
+    // null means "no head". The head must exist (404) and work in this department (400).
+    private Employee resolveHead(Long headId, Long departmentId) {
+        if (headId == null) {
+            return null;
+        }
+        Employee head = employeeRepo.findById(headId)
+                .orElseThrow(() -> new EmployeeNotFoundException(headId));
+        if (departmentId == null || !head.getDepartment().getId().equals(departmentId)) {
+            throw new InvalidRequestException("Employee " + headId + " does not work in this department");
+        }
+        return head;
     }
 }

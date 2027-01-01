@@ -10,7 +10,7 @@ import com.shruti.EmpManage.Entity.EmployeeStatus;
 import org.springframework.data.domain.Page;
 import org.springframework.data.domain.Pageable;
 import org.springframework.data.jpa.repository.JpaSpecificationExecutor;
-
+import java.util.Optional;
 import java.math.BigDecimal;
 import java.time.LocalDate;
 import java.util.List;
@@ -37,7 +37,11 @@ public interface EmployeeRepo extends JpaRepository<Employee, Long>, JpaSpecific
 
     List<Employee> findByJoiningDateBetweenOrderByJoiningDateDescIdAsc(LocalDate start, LocalDate end);
 
+    List<Employee> findByManagerIdOrderByFullNameAscIdAsc(Long managerId);
+
     Page<Employee> findByStatus(EmployeeStatus status, Pageable pageable);
+
+    Optional<Employee> findByPhoneNumber(String phoneNumber);
 
     @Query("""
             SELECT new com.shruti.EmpManage.Dto.DepartmentSummaryResponse(

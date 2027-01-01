@@ -52,7 +52,7 @@ class DepartmentServiceTest {
             return d;
         });
 
-        DepartmentResponse response = departmentService.createDepartment(new DepartmentRequest("IT", "Kolkata"));
+        DepartmentResponse response = departmentService.createDepartment(new DepartmentRequest("IT", "Kolkata",null));
 
         assertEquals(1L, response.id());
         assertEquals("IT", response.name());
@@ -64,7 +64,7 @@ class DepartmentServiceTest {
         when(departmentRepo.existsByNameIgnoreCase("IT")).thenReturn(false);
         when(departmentRepo.save(any(Department.class))).thenAnswer(inv -> inv.getArgument(0));
 
-        DepartmentResponse response = departmentService.createDepartment(new DepartmentRequest("  IT ", " Kolkata "));
+        DepartmentResponse response = departmentService.createDepartment(new DepartmentRequest("  IT ", " Kolkata ",null));
 
         assertEquals("IT", response.name());
         assertEquals("Kolkata", response.location());
@@ -75,7 +75,7 @@ class DepartmentServiceTest {
         when(departmentRepo.existsByNameIgnoreCase("IT")).thenReturn(true);
 
         assertThrows(DuplicateDepartmentException.class,
-                () -> departmentService.createDepartment(new DepartmentRequest("IT", "Delhi")));
+                () -> departmentService.createDepartment(new DepartmentRequest("IT", "Delhi",null)));
 
         verify(departmentRepo, never()).save(any());
     }
@@ -115,7 +115,7 @@ class DepartmentServiceTest {
         when(departmentRepo.existsByNameIgnoreCaseAndIdNot("IT", 1L)).thenReturn(false);
         when(departmentRepo.save(any(Department.class))).thenAnswer(inv -> inv.getArgument(0));
 
-        DepartmentResponse response = departmentService.updateDepartment(1L, new DepartmentRequest("IT", "Delhi"));
+        DepartmentResponse response = departmentService.updateDepartment(1L, new DepartmentRequest("IT", "Delhi",null));
 
         assertEquals("IT", response.name());
         assertEquals("Delhi", response.location());
@@ -127,7 +127,7 @@ class DepartmentServiceTest {
         when(departmentRepo.existsByNameIgnoreCaseAndIdNot("Finance", 1L)).thenReturn(true);
 
         assertThrows(DuplicateDepartmentException.class,
-                () -> departmentService.updateDepartment(1L, new DepartmentRequest("Finance", "Kolkata")));
+                () -> departmentService.updateDepartment(1L, new DepartmentRequest("Finance", "Kolkata",null)));
 
         verify(departmentRepo, never()).save(any());
     }
@@ -137,7 +137,7 @@ class DepartmentServiceTest {
         when(departmentRepo.findById(99L)).thenReturn(Optional.empty());
 
         assertThrows(DepartmentNotFoundException.class,
-                () -> departmentService.updateDepartment(99L, new DepartmentRequest("IT", "Kolkata")));
+                () -> departmentService.updateDepartment(99L, new DepartmentRequest("IT", "Kolkata",null)));
     }
 
     // ---------- delete ----------

@@ -93,6 +93,11 @@ public class GlobalExceptionHandler {
         return buildResponse(HttpStatus.CONFLICT, ex.getMessage());
     }
 
+    @ExceptionHandler(EmployeeIsDepartmentHeadException.class)
+    public ResponseEntity<Map<String, Object>> handleEmployeeIsDepartmentHead(EmployeeIsDepartmentHeadException ex) {
+        return buildResponse(HttpStatus.CONFLICT, ex.getMessage());
+    }
+
     // ======================= shared response body ==================
 
     private ResponseEntity<Map<String, Object>> buildResponse(HttpStatus status, Object message) {

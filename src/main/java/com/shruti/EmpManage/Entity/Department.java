@@ -16,6 +16,13 @@ public class Department {
     @Column(nullable = false)
     private String location;
 
+    @ManyToOne
+    @JoinColumn(name = "head_id")
+    private Employee head;
+
+    public Employee getHead() { return head; }
+    public void setHead(Employee head) { this.head = head; }
+
     public Department() {
     }
 

@@ -24,6 +24,9 @@ import com.shruti.EmpManage.Dto.DashboardResponse;
 import com.shruti.EmpManage.Dto.DepartmentSummaryResponse;
 import com.shruti.EmpManage.Dto.TopDepartmentResponse;
 import com.shruti.EmpManage.Dto.JoiningMonthReportResponse;
+import com.shruti.EmpManage.Dto.ChangeFeedRequest;
+import com.shruti.EmpManage.Dto.ChangeFeedRowResponse;
+
 
 import java.math.BigDecimal;
 import java.math.RoundingMode;
@@ -36,6 +39,10 @@ public class EmployeeService {
 
     private static final Set<String> SORTABLE_FIELDS =
             Set.of("fullName", "email", "department", "salary", "joiningDate");
+
+    private static final Set<String> FEED_FIELDS = Set.of(
+            "fullName", "email", "department", "salary", "joiningDate",
+            "status", "phoneNumber", "address", "managerId");
 
     private final EmployeeRepo employeeRepository;
     private final DepartmentRepo departmentRepository;
@@ -137,6 +144,11 @@ public class EmployeeService {
             throw new DuplicatePhoneException(request.phoneNumber());
         }
         Department department = findDepartmentByNameOrThrow(request.department());
+        boolean movingDepartment = !existing.getDepartment().getId().equals(department.getId());
+        if (movingDepartment && departmentRepository.existsByHeadId(id)) {
+            throw new EmployeeIsDepartmentHeadException(
+                    "Employee " + id + " cannot move to another department while they are a department head");
+        }
         Employee manager = resolveManager(request.managerId(), id);
 
         // compare old and new values BEFORE changing the entity
@@ -174,6 +186,34 @@ public class EmployeeService {
         existing.setStatus(newStatus);
         existing.setUpdatedAt(now);
 
+        Employee saved = employeeRepository.saveAndFlush(existing);
+        historyRepository.saveAll(changes);
+        return EmployeeMapper.toResponse(saved);
+    }
+
+    @Transactional
+    public EmployeeResponse reviseSalary(Long id, SalaryRevisionRequest request) {
+        Employee existing = findEmployeeOrThrow(id);                       // 404
+
+        if (!existing.getVersion().equals(request.version())) {            // 409
+            throw new VersionConflictException(id, request.version(), existing.getVersion());
+        }
+
+        String oldText = formatSalary(existing.getSalary());
+        String newText = formatSalary(request.salary());
+        if (oldText.equals(newText)) {
+            // same salary: change nothing, so the version, updated time and history stay as they are
+            return EmployeeMapper.toResponse(existing);
+        }
+
+        LocalDateTime now = LocalDateTime.now();
+        List<EmployeeHistory> changes = new ArrayList<>();
+        addChange(changes, id, "salary", oldText, newText, now);
+
+        existing.setSalary(request.salary());
+        existing.setUpdatedAt(now);
+
+        // saveAndFlush so the version is increased before the response is built
         Employee saved = employeeRepository.saveAndFlush(existing);
         historyRepository.saveAll(changes);
         return EmployeeMapper.toResponse(saved);
@@ -269,6 +309,14 @@ public class EmployeeService {
     }
 
     @Transactional(readOnly = true)
+    public List<EmployeeResponse> getDirectReports(Long id) {
+        findEmployeeOrThrow(id);   // 404 if the employee does not exist
+        return employeeRepository.findByManagerIdOrderByFullNameAscIdAsc(id).stream()
+                .map(EmployeeMapper::toResponse)
+                .toList();
+    }
+
+    @Transactional(readOnly = true)
     public JoiningMonthReportResponse getJoiningMonthReport(Integer year, Integer month) {
         if (year == null || month == null) {
             throw new InvalidRequestException("year and month are required");
@@ -289,6 +337,39 @@ public class EmployeeService {
 
         return new JoiningMonthReportResponse(year, month, (long) employees.size(), employees);
     }
+    @Transactional(readOnly = true)
+    public EmployeeResponse getEmployeeByPhone(String phoneNumber) {
+        if (phoneNumber == null || !phoneNumber.matches("[0-9]{10}")) {
+            throw new InvalidRequestException("Phone number must be exactly 10 digits");
+        }
+        Employee employee = employeeRepository.findByPhoneNumber(phoneNumber)
+                .orElseThrow(() -> new EmployeeNotFoundException(phoneNumber));
+        return EmployeeMapper.toResponse(employee);
+    }
+    @Transactional(readOnly = true)
+    public PageResponse<ChangeFeedRowResponse> getChangeFeed(ChangeFeedRequest request) {
+        if (request.page() < 0) {
+            throw new InvalidRequestException("page must be 0 or greater");
+        }
+        if (request.size() < 1 || request.size() > 100) {
+            throw new InvalidRequestException("size must be between 1 and 100");
+        }
+        if (request.field() != null && !FEED_FIELDS.contains(request.field())) {
+            throw new InvalidRequestException("field must be one of: " + String.join(", ", FEED_FIELDS));
+        }
+
+        PageRequest pageable = PageRequest.of(request.page(), request.size());
+        Page<EmployeeHistory> result = request.field() == null
+                ? historyRepository.findAllByOrderByChangedAtDescIdDesc(pageable)
+                : historyRepository.findByFieldNameOrderByChangedAtDescIdDesc(request.field(), pageable);
+
+        return new PageResponse<>(
+                result.getContent().stream().map(EmployeeHistoryMapper::toFeedRow).toList(),
+                result.getNumber(),
+                result.getSize(),
+                result.getTotalElements(),
+                result.getTotalPages());
+    }
 
     // ---------- delete ----------
 
@@ -296,6 +377,10 @@ public class EmployeeService {
         Employee existing = findEmployeeOrThrow(id);
         if (employeeRepository.existsByManagerId(id)) {
             throw new EmployeeIsManagerException(id);
+        }
+        if (departmentRepository.existsByHeadId(id)) {
+            throw new EmployeeIsDepartmentHeadException(
+                    "Employee " + id + " cannot be deleted because they are a department head");
         }
         employeeRepository.delete(existing);
     }
@@ -472,8 +557,24 @@ public class EmployeeService {
         if (managerId.equals(employeeId)) {
             throw new InvalidRequestException("An employee cannot be their own manager");
         }
-        return employeeRepository.findById(managerId)
+        Employee manager = employeeRepository.findById(managerId)
                 .orElseThrow(() -> new EmployeeNotFoundException(managerId));
+        if (employeeId != null) {
+            rejectManagementLoop(manager, employeeId);
+        }
+        return manager;
+    }
+    // Walks up from the chosen manager through that person's managers.
+// If the chain reaches the employee being saved, the choice would make a loop.
+    private void rejectManagementLoop(Employee chosenManager, Long employeeId) {
+        Set<Long> seen = new HashSet<>();
+        Employee current = chosenManager.getManager();
+        while (current != null && seen.add(current.getId())) {
+            if (current.getId().equals(employeeId)) {
+                throw new InvalidRequestException("This manager choice would create a management loop");
+            }
+            current = current.getManager();
+        }
     }
 
     private String managerIdText(Employee manager) {

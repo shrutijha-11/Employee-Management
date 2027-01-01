@@ -13,5 +13,7 @@ public interface DepartmentRepo extends JpaRepository<Department, Long> {
 
     boolean existsByNameIgnoreCaseAndIdNot(String name, Long id);
 
+    boolean existsByHeadId(Long headId);
+
     Optional<Department> findByNameIgnoreCase(String name);
 }

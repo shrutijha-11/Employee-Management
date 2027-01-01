@@ -46,7 +46,7 @@ class DepartmentControllerTest {
     @Test
     void create_validRequest_returns201() throws Exception {
         when(departmentService.createDepartment(any(DepartmentRequest.class)))
-                .thenReturn(new DepartmentResponse(1L, "IT", "Kolkata"));
+                .thenReturn(new DepartmentResponse(1L, "IT", "Kolkata",null,null));
 
         mockMvc.perform(post("/api/departments")
                         .contentType(MediaType.APPLICATION_JSON)
@@ -111,8 +111,8 @@ class DepartmentControllerTest {
     @Test
     void list_returns200WithAllDepartments() throws Exception {
         when(departmentService.getAllDepartments()).thenReturn(List.of(
-                new DepartmentResponse(1L, "IT", "Kolkata"),
-                new DepartmentResponse(2L, "Finance", "Delhi")));
+                new DepartmentResponse(1L, "IT", "Kolkata",null,null),
+                new DepartmentResponse(2L, "Finance", "Delhi",null,null)));
 
         mockMvc.perform(get("/api/departments"))
                 .andExpect(status().isOk())
@@ -132,7 +132,7 @@ class DepartmentControllerTest {
 
     @Test
     void getById_found_returns200() throws Exception {
-        when(departmentService.getDepartmentById(1L)).thenReturn(new DepartmentResponse(1L, "IT", "Kolkata"));
+        when(departmentService.getDepartmentById(1L)).thenReturn(new DepartmentResponse(1L, "IT", "Kolkata",null,null));
 
         mockMvc.perform(get("/api/departments/1"))
                 .andExpect(status().isOk())
@@ -154,7 +154,7 @@ class DepartmentControllerTest {
     @Test
     void update_validRequest_returns200() throws Exception {
         when(departmentService.updateDepartment(eq(1L), any(DepartmentRequest.class)))
-                .thenReturn(new DepartmentResponse(1L, "IT", "Delhi"));
+                .thenReturn(new DepartmentResponse(1L, "IT", "Delhi",null,null));
 
         mockMvc.perform(put("/api/departments/1")
                         .contentType(MediaType.APPLICATION_JSON)

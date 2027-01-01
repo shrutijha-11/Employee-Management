@@ -82,6 +82,24 @@ public class EmpCont {
         return ResponseEntity.ok(employeeService.getEmployeeById(id));
     }
 
+    @GetMapping("/{id}/reports")
+    @Operation(summary = "List an employee's direct reports",
+            description = "Only the people who report directly to this employee, by full name A to Z, then by id.")
+    @ApiResponse(responseCode = "200", description = "Direct reports (empty list if there are none)")
+    @ApiResponse(responseCode = "404", description = "Employee not found")
+    public ResponseEntity<List<EmployeeResponse>> getDirectReports(@PathVariable Long id) {
+        return ResponseEntity.ok(employeeService.getDirectReports(id));
+    }
+    @GetMapping("/phone/{phoneNumber}")
+    @Operation(summary = "Find an employee by phone number",
+            description = "Exact match. The phone number must be exactly 10 digits.")
+    @ApiResponse(responseCode = "200", description = "Employee found")
+    @ApiResponse(responseCode = "400", description = "Phone number is not exactly 10 digits")
+    @ApiResponse(responseCode = "404", description = "No employee has this phone number")
+    public ResponseEntity<EmployeeResponse> getEmployeeByPhone(@PathVariable String phoneNumber) {
+        return ResponseEntity.ok(employeeService.getEmployeeByPhone(phoneNumber));
+    }
+
     // ---------- update ----------
 
     @PutMapping("/{id}")
@@ -92,7 +110,9 @@ public class EmpCont {
     @ApiResponse(responseCode = "200", description = "Employee updated; version increased by 1")
     @ApiResponse(responseCode = "400",
             description = "Validation failed (including a phone number that is not exactly 10 digits), "
-                    + "version missing, department does not exist, or the employee is set as their own manager")
+                    + "version missing, department does not exist, or the employee is set as their own manager"
+                    + "or the employee is set as their own manager, or the manager choice would create a management loop"
+                    + "or the employee is a department head and the request moves them to another department")
     @ApiResponse(responseCode = "404", description = "Employee or manager not found")
     @ApiResponse(responseCode = "409",
             description = "Version mismatch, or email or phone number belongs to another employee")
@@ -126,6 +146,19 @@ public class EmpCont {
     public ResponseEntity<List<EmployeeResponse>> bulkUpdateStatus(@Valid @RequestBody BulkStatusRequest request) {
         return ResponseEntity.ok(employeeService.bulkUpdateStatus(request));
     }
+    @PatchMapping("/{id}/salary")
+    @Operation(summary = "Revise an employee's salary",
+            description = "Changes only the salary. The request must include the employee's current version. "
+                    + "If the salary is unchanged (50000 and 50000.00 are the same), nothing is changed. "
+                    + "Otherwise the version increases by 1 and one salary history row is written.")
+    @ApiResponse(responseCode = "200", description = "Employee returned, with the new salary if it changed")
+    @ApiResponse(responseCode = "400", description = "Salary or version missing, salary negative or not a number")
+    @ApiResponse(responseCode = "404", description = "Employee not found")
+    @ApiResponse(responseCode = "409", description = "Version does not match; nothing was changed")
+    public ResponseEntity<EmployeeResponse> reviseSalary(@PathVariable Long id,
+                                                         @Valid @RequestBody SalaryRevisionRequest request) {
+        return ResponseEntity.ok(employeeService.reviseSalary(id, request));
+    }
 
     // ---------- delete ----------
 
@@ -135,7 +168,7 @@ public class EmpCont {
             description = "Fails with 409 if the employee is still the manager of another employee.")
     @ApiResponse(responseCode = "204", description = "Employee deleted")
     @ApiResponse(responseCode = "404", description = "Employee not found")
-    @ApiResponse(responseCode = "409", description = "Employee still manages other employees")
+    @ApiResponse(responseCode = "409", description = "Employee still manages other employees or is a department head")
     public void deleteEmployee(@PathVariable Long id) {
         employeeService.deleteEmployee(id);
     }
@@ -164,6 +197,21 @@ public class EmpCont {
         return ResponseEntity.ok(employeeService.getEmployeeHistoryPage(id, page, size));
     }
 
+    @GetMapping("/history")
+    @Operation(summary = "Company change feed",
+            description = "Change history for all employees, newest first. When two rows have the same time, "
+                    + "the later row comes first. Page numbers start at 0; size is 1 to 100. The optional field "
+                    + "filter accepts only: fullName, email, department, salary, joiningDate, status, "
+                    + "phoneNumber, address, managerId.")
+    @ApiResponse(responseCode = "200", description = "Page of change rows (empty content if there are none)")
+    @ApiResponse(responseCode = "400",
+            description = "Negative page, size below 1 or above 100, or an unknown field")
+    public ResponseEntity<PageResponse<ChangeFeedRowResponse>> getChangeFeed(
+            @RequestParam(defaultValue = "0") int page,
+            @RequestParam(defaultValue = "10") int size,
+            @RequestParam(required = false) String field) {
+        return ResponseEntity.ok(employeeService.getChangeFeed(new ChangeFeedRequest(page, size, field)));
+    }
     // ---------- searches ----------
 
     @GetMapping("/department/{department}")

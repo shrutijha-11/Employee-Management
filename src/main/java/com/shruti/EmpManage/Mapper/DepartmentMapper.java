@@ -21,6 +21,12 @@ public class DepartmentMapper {
     }
 
     public static DepartmentResponse toResponse(Department department) {
-        return new DepartmentResponse(department.getId(), department.getName(), department.getLocation());
+        return new DepartmentResponse(
+                department.getId(),
+                department.getName(),
+                department.getLocation(),
+                department.getHead() == null ? null : department.getHead().getId(),
+                department.getHead() == null ? null : department.getHead().getFullName()
+        );
     }
 }

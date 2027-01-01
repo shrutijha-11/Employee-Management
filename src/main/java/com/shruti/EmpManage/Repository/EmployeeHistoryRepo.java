@@ -12,4 +12,7 @@ public interface EmployeeHistoryRepo extends JpaRepository<EmployeeHistory, Long
 
     List<EmployeeHistory> findByEmployeeIdOrderByChangedAtDescIdAsc(Long employeeId);
     Page<EmployeeHistory> findByEmployeeIdOrderByChangedAtDescIdAsc(Long employeeId, Pageable pageable);
+    Page<EmployeeHistory> findAllByOrderByChangedAtDescIdDesc(Pageable pageable);
+
+    Page<EmployeeHistory> findByFieldNameOrderByChangedAtDescIdDesc(String fieldName, Pageable pageable);
 }

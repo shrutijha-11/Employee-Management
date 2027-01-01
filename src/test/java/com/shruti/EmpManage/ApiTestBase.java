@@ -57,4 +57,27 @@ public abstract class ApiTestBase {
                 .andExpect(status().isOk())
                 .andReturn().getResponse().getContentAsString();
     }
+    // creates an employee with a manager, expects 201, and returns the new id
+    protected long createEmployeeWithManager(String fullName, String email, String department,
+                                             String phone, String joiningDate, Long managerId) throws Exception {
+        MvcResult result = mockMvc.perform(post("/api/employees")
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content(employeeJson(fullName, email, department, phone, "12 Park Street", joiningDate, managerId)))
+                .andExpect(status().isCreated())
+                .andReturn();
+        Number id = JsonPath.read(result.getResponse().getContentAsString(), "$.id");
+        return id.longValue();
+    }
+    // creates a department, expects 201, and returns the new id
+    protected long createDepartmentReturningId(String name, String location) throws Exception {
+        MvcResult result = mockMvc.perform(post("/api/departments")
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("""
+                            {"name": "%s", "location": "%s"}
+                            """.formatted(name, location)))
+                .andExpect(status().isCreated())
+                .andReturn();
+        Number id = JsonPath.read(result.getResponse().getContentAsString(), "$.id");
+        return id.longValue();
+    }
 }
